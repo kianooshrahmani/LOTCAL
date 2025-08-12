@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ماشین حساب حجم لات ساده</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+    background: #0f1724;
+    color: #e6eef8;
+    padding: 16px;
+    margin: 0;
+  }
+  .container {
+    max-width: 420px;
+    margin: auto;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 14px;
+    padding: 18px 24px 24px;
+    box-shadow: 0 6px 16px rgba(30, 144, 255, 0.5);
+  }
+  h1 {
+    text-align: center;
+    font-size: 22px;
+    margin-bottom: 14px;
+    color: #89c4f4;
+  }
+  label {
+    display: block;
+    margin-top: 12px;
+    font-size: 14px;
+    color: #a7c3f9;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    margin-top: 6px;
+    border-radius: 10px;
+    border: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e6eef8;
+    font-size: 15px;
+  }
+  button {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: none;
+    background: #1e90ff;
+    color: #06203a;
+    font-weight: 700;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 5px 15px rgba(30, 144, 255, 0.7);
+  }
+  button:hover {
+    background: #3fa9f5;
+  }
+  .result {
+    margin-top: 18px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 14px;
+    border-radius: 10px;
+    font-size: 15px;
+    color: #bde0ff;
+  }
+  .note {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #8aade0;
+  }
+</style>
+</head>
+<body>
+<div class="container" role="main" aria-label="ماشین حساب حجم لات ساده">
+  <h1>ماشین حساب حجم لات ساده</h1>
+  <label for="balance">موجودی حساب (Balance) — دلار</label>
+  <input id="balance" type="number" step="0.01" value="1000" />
+
+  <label for="riskpct">درصد ریسک (مثلاً 1 برای 1%)</label>
+  <input id="riskpct" type="number" step="0.01" value="1" />
+
+  <label for="symbol">جفت‌ارز / نماد</label>
+  <select id="symbol">
+    <option>EURUSD</option>
+    <option>GBPUSD</option>
+    <option>AUDUSD</option>
+    <option>NZDUSD</option>
+    <option>USDCAD</option>
+    <option>USDJPY</option>
+    <option>EURJPY</option>
+    <option>XAUUSD</option>
+    <option>Custom</option>
+  </select>
+
+  <label for="entry">قیمت ورود (Entry)</label>
+  <input id="entry" type="number" step="0.0001" value="1.1000" />
+
+  <label for="stop">حد ضرر (Stop Loss)</label>
+  <input id="stop" type="number" step="0.0001" value="1.0950" />
+
+  <label for="pipSize">پیپ سایز (Pip size) — پیشفرض</label>
+  <input id="pipSize" type="number" step="0.0001" value="0.0001" />
+
+  <label for="contractSize">قرارداد / اندازه لات (Contract size)</label>
+  <input id="contractSize" type="number" step="1" value="100000" />
+
+  <label for="lotStep">دقیق بودن لات (min increment)</label>
+  <input id="lotStep" type="number" step="0.01" value="0.01" />
+
+  <label for="convToUSD">نرخ تبدیل به USD (اختیاری)</label>
+  <input id="convToUSD" type="number" step="0.0001" placeholder="برای جفت‌های غیر USD" />
+
+  <button id="calc">محاسبه کن</button>
+
+  <div id="out" class="result" style="display:none"></div>
+</div>
+
+<script>
+function setDefaultsForSymbol(sym) {
+  sym = sym.trim().toUpperCase();
+  let pip = 0.0001;
+  let contract = 100000;
+  if (sym.endsWith("JPY")) {
+    pip = 0.01;
+    contract = 100000;
+  }
+  if (sym === "XAUUSD") {
+    pip = 0.01;
+    contract = 100;
+  }
+  document.getElementById("pipSize").value = pip;
+  document.getElementById("contractSize").value = contract;
+}
+
+document.getElementById("symbol").addEventListener("change", function (e) {
+  const v = e.target.value;
+  if (v === "Custom") return;
+  setDefaultsForSymbol(v);
+  if (v.endsWith("JPY") || v === "XAUUSD") {
+    document.getElementById("entry").step = "0.01";
+    document.getElementById("stop").step = "0.01";
+  } else {
+    document.getElementById("entry").step = "0.0001";
+    document.getElementById("stop").step = "0.0001";
+  }
+  if (v === "EURUSD") {
+    document.getElementById("entry").value = "1.1000";
+    document.getElementById("stop").value = "1.0950";
+  }
+  if (v === "XAUUSD") {
+    document.getElementById("entry").value = "3350.00";
+    document.getElementById("stop").value = "3370.00";
+  }
+  if (v === "USDJPY") {
+    document.getElementById("entry").value = "150.00";
+    document.getElementById("stop").value = "149.50";
+  }
+});
+
+function roundToStep(val, step) {
+  const s = Number(step) || 0.01;
+  return Math.floor(val / s) * s;
+}
+
+document.getElementById("calc").addEventListener("click", function () {
+  const bal = parseFloat(document.getElementById("balance").value) || 0;
+  const riskpct = parseFloat(document.getElementById("riskpct").value) || 0;
+  const symbol = document.getElementById("symbol").value.trim().toUpperCase();
+  const entry = parseFloat(document.getElementById("entry").value);
+  const stop = parseFloat(document.getElementById("stop").value);
+  const pipSize = parseFloat(document.getElementById("pipSize").value);
+  const contract = parseFloat(document.getElementById("contractSize").value);
+  const lotStep = parseFloat(document.getElementById("lotStep").value) || 0.01;
+  const conv = parseFloat(document.getElementById("convToUSD").value) || null;
+
+  if (!entry || !stop) {
+    alert("لطفاً قیمت ورود و حد ضرر را وارد کنید");
+    return;
+  }
+  const riskUSD = bal * (riskpct / 100);
+  const pipCount = Math.abs(entry - stop) / pipSize;
+  let pipValuePerLot = pipSize * contract;
+  const base = symbol.substring(0, 3);
+  const quote = symbol.substring(3);
+  if (symbol === "CUSTOM") {
+  } else {
+    if (quote === "USD") {
+      pipValuePerLot = pipSize * contract;
+    } else if (base === "USD") {
+      pipValuePerLot = (pipSize * contract) / entry;
+    } else {
+      if (conv) {
+        pipValuePerLot = pipSize * contract * conv;
+      } else {
+        pipValuePerLot = (pipSize * contract) / entry;
+      }
+    }
+  }
+
+  const lotsRaw =
+    pipValuePerLot === 0 || pipCount === 0 ? 0 : riskUSD / (pipCount * pipValuePerLot);
+  const lotsRounded = Math.max(0, roundToStep(lotsRaw, lotStep));
+  const pipValueAtLots = pipValuePerLot * lotsRounded;
+  const riskUsed = pipCount * pipValueAtLots;
+
+  const out = document.getElementById("out");
+  out.style.display = "block";
+  out.innerHTML = `
+    <div><b>ریسک دلاری:</b> ${riskUSD.toFixed(2)} USD</div>
+    <div><b>تعداد پیپ تا استاپ:</b> ${pipCount.toFixed(2)} پیپ</div>
+    <div><b>ارزش هر پیپ برای ۱ لات:</b> ${pipValuePerLot.toFixed(4)} USD</div>
+    <hr>
+    <div><b>حجم پیشنهادی:</b> ${lotsRaw.toFixed(4)} لات</div>
+    <div><b>حجم گرد شده (قدم ${lotStep}):</b> ${lotsRounded.toFixed(2)} لات</div>
+    <div><b>ارزش هر پیپ با حجم انتخابی:</b> ${pipValueAtLots.toFixed(4)} USD</div>
+    <div><b>ریسک واقعی با حجم گرد شده:</b> ${riskUsed.toFixed(2)} USD</div>
+    <hr>
+    <div class="note"><small>توجه: برای جفت‌هایی که USD در قیمت (quote) نیست یا نمادهای کراس، مقدار تبدیل به USD را وارد کنید تا محاسبه دقیق‌تر باشد.</small></div>
+  `;
+});
+
+setDefaultsForSymbol("EURUSD");
+</script>
+</body>
+</html>
